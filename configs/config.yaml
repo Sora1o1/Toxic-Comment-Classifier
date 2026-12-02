@@ -1,0 +1,92 @@
+# Configuration for Toxic Comment Classifier
+# This file contains all hyperparameters and settings
+
+project:
+  name: "toxic-comment-classifier"
+  version: "2.0.0"
+  random_seed: 42
+
+data:
+  raw_path: "data/raw/train.csv"
+  processed_path: "data/processed"
+  test_size: 0.2
+  val_size: 0.1
+  max_length: 256  # Maximum sequence length for transformer models
+  
+  # Target columns
+  target_columns:
+    - "toxic"
+    - "severe_toxic"
+    - "obscene"
+    - "threat"
+    - "insult"
+    - "identity_hate"
+
+models:
+  # Traditional ML baseline
+  baseline:
+    name: "logistic_regression"
+    vectorizer: "tfidf"
+    max_features: 50000
+    ngram_range: [1, 2]
+    
+  # Transformer model
+  transformer:
+    model_name: "distilbert-base-uncased"
+    batch_size: 16
+    learning_rate: 2.0e-5
+    num_epochs: 3
+    warmup_steps: 500
+    weight_decay: 0.01
+    max_grad_norm: 1.0
+    
+  # Ensemble configuration
+  ensemble:
+    method: "voting"  # Options: "voting", "stacking"
+    weights: [0.3, 0.7]  # [baseline_weight, transformer_weight]
+
+training:
+  output_dir: "models_saved"
+  logging_steps: 100
+  save_steps: 500
+  evaluation_strategy: "steps"
+  early_stopping_patience: 3
+  
+mlflow:
+  tracking_uri: "mlruns"
+  experiment_name: "toxic-comment-classification"
+  
+api:
+  host: "0.0.0.0"
+  port: 8000
+  reload: true
+  workers: 4
+  
+webapp:
+  title: "Toxic Comment Classifier"
+  theme: "light"
+  port: 8501
+
+explainability:
+  shap_samples: 100
+  lime_samples: 1000
+  num_features: 10
+
+evaluation:
+  metrics:
+    - "accuracy"
+    - "precision"
+    - "recall"
+    - "f1_score"
+    - "roc_auc"
+  threshold: 0.5
+  
+bias_analysis:
+  demographic_attributes:
+    - "identity_attack"
+    - "insult"
+    - "threat"
+  fairness_metrics:
+    - "demographic_parity"
+    - "equalized_odds"
+    - "equal_opportunity"

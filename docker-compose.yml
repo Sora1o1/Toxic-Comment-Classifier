@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # API Service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: toxic-classifier-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models_saved:/app/models_saved:ro
+      - ./data:/app/data:ro
+      - ./mlruns:/app/mlruns
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MODEL_PATH=/app/models_saved
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - toxic-classifier-network
+
+  # Web App Service
+  webapp:
+    build:
+      context: .
+      dockerfile: Dockerfile.webapp
+    container_name: toxic-classifier-webapp
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./models_saved:/app/models_saved:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    networks:
+      - toxic-classifier-network
+    depends_on:
+      - api
+
+  # MLflow Tracking Server (optional)
+  mlflow:
+    image: python:3.10-slim
+    container_name: mlflow-server
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+    working_dir: /mlflow
+    command: >
+      sh -c "pip install mlflow && 
+             mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri file:///mlflow/mlruns"
+    restart: unless-stopped
+    networks:
+      - toxic-classifier-network
+
+networks:
+  toxic-classifier-network:
+    driver: bridge
+
+volumes:
+  models_data:
+  mlflow_data:
