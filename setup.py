@@ -6,9 +6,9 @@ with open("README.md", "r", encoding="utf-8") as fh:
 setup(
     name="toxic-comment-classifier",
     version="2.0.0",
-    author="Your Name",
-    author_email="your.email@example.com",
-    description="Advanced Toxic Comment Classification System with Transformer Models and Production Deployment",
+    author="Sora",
+    author_email="sora@example.com",
+    description="Multi-label toxic comment classifier with DistilBERT and bias analysis",
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/yourusername/toxic-comment-classifier",
