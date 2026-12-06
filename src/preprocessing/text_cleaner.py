@@ -3,6 +3,7 @@ Enhanced text cleaning utilities for toxic comment classification.
 Includes contraction expansion, lemmatization, and advanced preprocessing.
 """
 
+import logging
 import re
 import string
 from typing import List, Optional
@@ -13,15 +14,7 @@ from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 from nltk.tokenize import word_tokenize
 
-# Download required NLTK data
-try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
-    nltk.download('punkt')
-    nltk.download('stopwords')
-    nltk.download('wordnet')
-    nltk.download('averaged_perceptron_tagger')
-    nltk.download('omw-1.4')
+logger = logging.getLogger(__name__)
 
 
 class TextCleaner:
@@ -105,8 +98,27 @@ class TextCleaner:
         self.lemmatize = lemmatize
         
         self.lemmatizer = WordNetLemmatizer() if lemmatize else None
-        self.stop_words = set(stopwords.words('english')) if remove_stopwords else set()
+        self.stop_words = self._load_stopwords() if remove_stopwords else set()
         self.punctuation = set(string.punctuation)
+        self._contraction_re = self._compile_contraction_regex()
+
+    @classmethod
+    def _compile_contraction_regex(cls) -> re.Pattern:
+        """Compile a single regex matching all contraction keys longest-first."""
+        keys = sorted(cls.CONTRACTION_MAP.keys(), key=len, reverse=True)
+        pattern = r"\b(" + "|".join(re.escape(k) for k in keys) + r")\b"
+        return re.compile(pattern, flags=re.IGNORECASE)
+
+    @staticmethod
+    def _load_stopwords() -> set:
+        """Load English stopwords, falling back to scikit-learn if NLTK data is absent."""
+        try:
+            return set(stopwords.words("english"))
+        except LookupError:
+            from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+
+            logger.warning("NLTK stopwords corpus not found; using scikit-learn English stopword list.")
+            return set(ENGLISH_STOP_WORDS)
         
     def clean(self, text: str) -> str:
         """
@@ -146,7 +158,10 @@ class TextCleaner:
         
         # Tokenization and advanced cleaning
         if self.lemmatize or self.remove_stopwords or self.remove_punctuation:
-            tokens = word_tokenize(text)
+            try:
+                tokens = word_tokenize(text)
+            except LookupError:
+                tokens = re.findall(r"\w+|[^\w\s]", text)
             tokens = self._process_tokens(tokens)
             text = ' '.join(tokens)
         
@@ -154,9 +169,10 @@ class TextCleaner:
     
     def _expand_contractions(self, text: str) -> str:
         """Expand contractions in text."""
-        for contraction, expansion in self.CONTRACTION_MAP.items():
-            text = re.sub(rf'\b{re.escape(contraction)}\b', expansion, text, flags=re.IGNORECASE)
-        return text
+        return self._contraction_re.sub(
+            lambda match: self.CONTRACTION_MAP[match.group(0).lower()],
+            text,
+        )
     
     def _process_tokens(self, tokens: List[str]) -> List[str]:
         """Process tokens with filtering and lemmatization."""
@@ -164,7 +180,10 @@ class TextCleaner:
         
         # Get POS tags if lemmatizing
         if self.lemmatize:
-            tagged = pos_tag(tokens)
+            try:
+                tagged = pos_tag(tokens)
+            except LookupError:
+                tagged = [(token, None) for token in tokens]
         else:
             tagged = [(token, None) for token in tokens]
         
@@ -179,7 +198,10 @@ class TextCleaner:
             
             # Lemmatize
             if self.lemmatize and pos:
-                token = self._lemmatize_with_pos(token, pos)
+                try:
+                    token = self._lemmatize_with_pos(token, pos)
+                except LookupError:
+                    pass
             
             processed.append(token)
         
