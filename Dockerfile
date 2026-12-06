@@ -2,7 +2,7 @@
 # Stage 1: Base image with dependencies
 FROM python:3.10-slim as base
 
-LABEL maintainer="your.email@example.com"
+LABEL maintainer="Sora1o1"
 LABEL description="Toxic Comment Classifier - Production API"
 
 # Set working directory

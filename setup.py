@@ -11,7 +11,7 @@ setup(
     description="Multi-label toxic comment classifier with DistilBERT and bias analysis",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/toxic-comment-classifier",
+    url="https://github.com/Sora1o1/Toxic-Comment-Classifier",
     packages=find_packages(),
     classifiers=[
         "Development Status :: 4 - Beta",
@@ -20,11 +20,12 @@ setup(
         "Topic :: Scientific/Engineering :: Artificial Intelligence",
         "License :: OSI Approved :: MIT License",
         "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3.8",
         "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
     ],
-    python_requires=">=3.9",
+    python_requires=">=3.8",
     install_requires=[
         "numpy>=1.24.0",
         "pandas>=2.0.0",
