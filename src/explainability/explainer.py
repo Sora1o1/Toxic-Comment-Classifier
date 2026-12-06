@@ -3,13 +3,12 @@ Model explainability using SHAP and LIME.
 Provides insights into why the model makes specific predictions.
 """
 
+import importlib
+import importlib.util
 import logging
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional
 
 import numpy as np
-import matplotlib.pyplot as plt
-import shap
-from lime.lime_text import LimeTextExplainer
 
 logger = logging.getLogger(__name__)
 
@@ -40,11 +39,23 @@ class ModelExplainer:
         self.num_labels = len(label_names)
         
         if method == "lime":
-            self.explainer = LimeTextExplainer(
+            try:
+                lime_text = importlib.import_module("lime.lime_text")
+            except ImportError as exc:
+                raise ImportError(
+                    "LIME explanations require the `lime` package. "
+                    "Install it via `pip install lime`."
+                ) from exc
+            self.explainer = lime_text.LimeTextExplainer(
                 class_names=label_names,
                 bow=False,
             )
         elif method == "shap":
+            if importlib.util.find_spec("shap") is None:
+                raise ImportError(
+                    "SHAP explanations require the `shap` package. "
+                    "Install it via `pip install shap`."
+                )
             # SHAP explainer will be initialized on-demand
             self.explainer = None
         else:
@@ -185,6 +196,8 @@ class ModelExplainer:
         weights = [f[1] for f in features]
         
         # Create horizontal bar chart
+        import matplotlib.pyplot as plt
+
         fig, ax = plt.subplots(figsize=(10, 6))
         
         colors = ['green' if w > 0 else 'red' for w in weights]
