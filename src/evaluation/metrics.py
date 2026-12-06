@@ -48,11 +48,24 @@ class MetricsCalculator:
         Returns:
             Dictionary with calculated metrics
         """
+        y_true = np.asarray(y_true)
+        y_pred = np.asarray(y_pred)
+        if y_true.shape != y_pred.shape:
+            raise ValueError(
+                f"y_true shape {y_true.shape} does not match y_pred shape {y_pred.shape}"
+            )
+        if y_true.ndim != 2 or y_true.shape[1] != self.num_labels:
+            raise ValueError(
+                f"Expected shape (n_samples, {self.num_labels}), got {y_true.shape}"
+            )
+        if len(y_true) == 0:
+            raise ValueError("Cannot calculate metrics on empty arrays")
+
         metrics = {}
         
         # Overall metrics
-        metrics['hamming_loss'] = hamming_loss(y_true, y_pred)
-        metrics['subset_accuracy'] = accuracy_score(y_true, y_pred)
+        metrics['hamming_loss'] = float(hamming_loss(y_true, y_pred))
+        metrics['subset_accuracy'] = float(accuracy_score(y_true, y_pred))
         
         # Per-label metrics
         precision, recall, f1, support = precision_recall_fscore_support(
