@@ -92,13 +92,11 @@ Raw Text → URL Removal → Contraction Expansion → Tokenization
 - **Input**: Tokenized text (max 256 tokens)
 - **Output**: 6-dimensional probability vector
 - **Training**: AdamW optimizer, linear LR schedule with warmup
-- **Inference Time**: ~45ms per sample
 
 #### BaselineClassifier
 - **Architecture**: TF-IDF Vectorization + Multi-Output Logistic Regression
 - **Features**: 50k TF-IDF features, 1-2 grams
 - **Output**: 6-dimensional probability vector
-- **Inference Time**: ~3ms per sample
 
 #### EnsembleClassifier
 - **Strategy**: Weighted voting or stacking
