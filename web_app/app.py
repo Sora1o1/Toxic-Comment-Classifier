@@ -16,7 +16,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 from typing import Dict, List
 
-from src.models import TransformerClassifier, BaselineClassifier
+from src.models import BaselineClassifier
 from src.explainability import ModelExplainer
 
 # Page config
@@ -81,6 +81,8 @@ def load_model(model_type: str):
             if model_type == "baseline":
                 model = BaselineClassifier.load_model(model_path)
             elif model_type == "transformer":
+                from src.models import TransformerClassifier
+
                 model = TransformerClassifier.load_model(model_path)
             else:
                 raise ValueError(f"Unknown model type: {model_type}")
@@ -94,12 +96,12 @@ def load_model(model_type: str):
         return None
 
 
-def predict_toxicity(model, text: str) -> Dict:
+def predict_toxicity(model, text: str, threshold: float = 0.5) -> Dict:
     """Make prediction on text."""
     proba = model.predict_proba([text])[0]
     
     predictions = {label: float(proba[i]) for i, label in enumerate(LABEL_NAMES)}
-    labels = {label: int(proba[i] >= 0.5) for i, label in enumerate(LABEL_NAMES)}
+    labels = {label: int(proba[i] >= threshold) for i, label in enumerate(LABEL_NAMES)}
     
     is_toxic = any(labels.values())
     max_score = float(max(predictions.values()))
@@ -149,7 +151,7 @@ def create_gauge_chart(score: float, label: str) -> go.Figure:
     return fig
 
 
-def create_bar_chart(predictions: Dict) -> go.Figure:
+def create_bar_chart(predictions: Dict, threshold: float = 0.5) -> go.Figure:
     """Create bar chart for all predictions."""
     df = pd.DataFrame([
         {"Label": label.replace('_', ' ').title(), "Score": score}
@@ -172,7 +174,7 @@ def create_bar_chart(predictions: Dict) -> go.Figure:
         showlegend=False,
     )
     
-    fig.add_hline(y=0.5, line_dash="dash", line_color="red", annotation_text="Threshold")
+    fig.add_hline(y=threshold, line_dash="dash", line_color="red", annotation_text="Threshold")
     
     return fig
 
@@ -218,7 +220,7 @@ def main():
         st.header("📊 About")
         st.info(
             """
-            This application uses state-of-the-art NLP models to detect various types 
+            This application uses transformer and linear NLP models to detect various types 
             of toxic language in text, including:
             
             - General toxicity
@@ -254,6 +256,7 @@ def main():
         # Input
         user_input = st.text_area(
             "Enter comment to analyze:",
+            value=st.session_state.get("example_input", ""),
             height=150,
             placeholder="Type or paste a comment here...",
             help="Enter any text to check for toxicity",
@@ -273,7 +276,7 @@ def main():
         if analyze_button and user_input.strip():
             with st.spinner("Analyzing..."):
                 # Make prediction
-                result = predict_toxicity(model, user_input)
+                result = predict_toxicity(model, user_input, threshold=threshold)
                 
                 # Display result
                 st.markdown("---")
@@ -309,7 +312,7 @@ def main():
                 
                 # Bar chart
                 st.plotly_chart(
-                    create_bar_chart(result["predictions"]),
+                    create_bar_chart(result["predictions"], threshold=threshold),
                     use_container_width=True
                 )
                 
@@ -376,7 +379,7 @@ def main():
                     
                     progress_bar = st.progress(0)
                     for idx, comment in enumerate(comments):
-                        result = predict_toxicity(model, comment)
+                        result = predict_toxicity(model, comment, threshold=threshold)
                         results.append({
                             "Comment": comment[:100] + "..." if len(comment) > 100 else comment,
                             "Is Toxic": "Yes" if result["is_toxic"] else "No",
