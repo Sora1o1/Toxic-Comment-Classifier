@@ -4,12 +4,11 @@ Evaluates model performance across different demographic groups and content type
 """
 
 import logging
+import re
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
 from sklearn.metrics import confusion_matrix
 
 logger = logging.getLogger(__name__)
@@ -55,7 +54,9 @@ class BiasAnalyzer:
             y_pred_label = y_pred[:, label_idx]
             
             # Overall false positive rate
-            tn, fp, fn, tp = confusion_matrix(y_true_label, y_pred_label).ravel()
+            tn, fp, fn, tp = confusion_matrix(
+                y_true_label, y_pred_label, labels=[0, 1]
+            ).ravel()
             overall_fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
             
             results[label] = {
@@ -113,7 +114,9 @@ class BiasAnalyzer:
             y_pred_label = y_pred[:, label_idx]
             
             # Overall false negative rate
-            tn, fp, fn, tp = confusion_matrix(y_true_label, y_pred_label).ravel()
+            tn, fp, fn, tp = confusion_matrix(
+                y_true_label, y_pred_label, labels=[0, 1]
+            ).ravel()
             overall_fnr = fn / (fn + tp) if (fn + tp) > 0 else 0
             
             results[label] = {
@@ -218,9 +221,14 @@ class BiasAnalyzer:
         y_true_label = y_true[:, label_idx]
         y_pred_label = y_pred[:, label_idx]
         
+        cm_overall = confusion_matrix(y_true_label, y_pred_label, labels=[0, 1])
+        tn_o, fp_o, fn_o, tp_o = cm_overall.ravel()
+        fpr_overall = fp_o / (fp_o + tn_o) if (fp_o + tn_o) > 0 else 0
+
         for term in identity_terms:
-            # Find texts containing this term
-            term_mask = np.array([term.lower() in text.lower() for text in texts])
+            # Find texts containing this term using word boundaries
+            term_pattern = re.compile(r"\b" + re.escape(term) + r"\b", flags=re.IGNORECASE)
+            term_mask = np.array([bool(term_pattern.search(str(text))) for text in texts])
             
             if np.sum(term_mask) == 0:
                 continue
@@ -237,11 +245,6 @@ class BiasAnalyzer:
                     tn, fp, fn, tp = cm.ravel()
                     fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
                     fnr = fn / (fn + tp) if (fn + tp) > 0 else 0
-                    
-                    # Compare to overall rates
-                    cm_overall = confusion_matrix(y_true_label, y_pred_label)
-                    tn_o, fp_o, fn_o, tp_o = cm_overall.ravel()
-                    fpr_overall = fp_o / (fp_o + tn_o) if (fp_o + tn_o) > 0 else 0
                     
                     results[term] = {
                         'count': int(np.sum(term_mask)),
@@ -334,6 +337,8 @@ class BiasAnalyzer:
             fnr_analysis: False negative rate analysis
             save_path: Path to save figure
         """
+        import matplotlib.pyplot as plt
+
         labels = list(fpr_analysis.keys())
         fprs = [fpr_analysis[l]['overall_fpr'] for l in labels]
         fnrs = [fnr_analysis[l]['overall_fnr'] for l in labels]
