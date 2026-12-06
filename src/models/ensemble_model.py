@@ -35,6 +35,13 @@ class EnsembleClassifier:
             weights: Weights for each model (for voting method)
             method: Ensemble method - "voting" or "stacking"
         """
+        if not models:
+            raise ValueError("EnsembleClassifier requires at least one model")
+        if len(model_names) != len(models):
+            raise ValueError("Number of model_names must match number of models")
+        if method not in ("voting", "stacking"):
+            raise ValueError(f"Unknown ensemble method: {method}")
+
         self.models = models
         self.model_names = model_names
         self.method = method
@@ -45,8 +52,12 @@ class EnsembleClassifier:
         else:
             if len(weights) != len(models):
                 raise ValueError("Number of weights must match number of models")
+            if any(w < 0 for w in weights):
+                raise ValueError("Model weights must be non-negative")
             # Normalize weights
             total = sum(weights)
+            if total <= 0:
+                raise ValueError("Sum of model weights must be positive")
             self.weights = [w / total for w in weights]
         
         logger.info(f"Ensemble created with {len(models)} models using {method} method")
@@ -160,6 +171,11 @@ class EnsembleClassifier:
         """
         path = Path(path)
         config = joblib.load(path / "ensemble_config.pkl")
+
+        if len(models) != len(config['model_names']):
+            raise ValueError(
+                f"Expected {len(config['model_names'])} models ({config['model_names']}), got {len(models)}"
+            )
         
         return cls(
             models=models,
