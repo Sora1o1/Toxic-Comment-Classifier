@@ -9,32 +9,34 @@ from pathlib import Path
 import sys
 import yaml
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 import mlflow
-import mlflow.sklearn
-import mlflow.pytorch
 import numpy as np
 
-from preprocessing import TextCleaner, DataLoader, create_cleaning_pipeline
-from models import BaselineClassifier, TransformerClassifier, create_ensemble
-from models.transformer_model import TransformerTrainer
-from evaluation import evaluate_model, compare_models, MetricsCalculator
-from evaluation.visualizations import (
+from src.preprocessing import TextCleaner, DataLoader, create_cleaning_pipeline
+from src.models import BaselineClassifier, create_ensemble
+from src.evaluation import evaluate_model, compare_models, MetricsCalculator
+from src.evaluation.visualizations import (
     plot_confusion_matrix,
     plot_roc_curves,
     plot_label_distribution,
     plot_model_comparison,
 )
 
-# Setup logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler('training.log'),
-        logging.StreamHandler(sys.stdout)
-    ]
-)
 logger = logging.getLogger(__name__)
+
+
+def _configure_logging() -> None:
+    """Configure console and file logging for training runs."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        handlers=[
+            logging.FileHandler('training.log'),
+            logging.StreamHandler(sys.stdout),
+        ],
+    )
 
 
 def load_config(config_path: str = "configs/config.yaml") -> dict:
@@ -46,6 +48,7 @@ def load_config(config_path: str = "configs/config.yaml") -> dict:
 
 def main():
     """Main training pipeline."""
+    _configure_logging()
     parser = argparse.ArgumentParser(description="Train Toxic Comment Classifier")
     parser.add_argument(
         "--config",
@@ -112,6 +115,7 @@ def main():
     logger.info(f"Test: {len(test_texts)} samples")
     
     # Visualize label distribution
+    Path("docs").mkdir(parents=True, exist_ok=True)
     plot_label_distribution(
         train_labels,
         config['data']['target_columns'],
@@ -176,6 +180,9 @@ def main():
     
     # ========== TRANSFORMER MODEL ==========
     if args.model in ["transformer", "all"]:
+        from src.models import TransformerClassifier
+        from src.models.transformer_model import TransformerTrainer
+
         logger.info("\n[3/5] Training Transformer Model...")
         
         with mlflow.start_run(run_name="transformer_model"):
@@ -241,6 +248,8 @@ def main():
             trained_models['baseline'] = BaselineClassifier.load_model(str(baseline_path))
         
         if 'transformer' not in trained_models:
+            from src.models import TransformerClassifier
+
             transformer_path = Path(config['training']['output_dir']) / "transformer"
             trained_models['transformer'] = TransformerClassifier.load_model(str(transformer_path))
         
@@ -295,18 +304,18 @@ def main():
         models_to_compare = {}
         
         if 'baseline' in trained_models:
-            # Wrapper for baseline with preprocessing
+            # Wrapper for baseline with standard preprocessing
             class BaselineWrapper:
-                def __init__(self, model, texts_cleaned):
+                def __init__(self, model, cleaner):
                     self.model = model
-                    self.texts_map = {orig: clean for orig, clean in zip(test_texts, texts_cleaned)}
-                
+                    self.cleaner = cleaner
+
                 def predict_proba(self, texts, **kwargs):
-                    cleaned = [self.texts_map[t] for t in texts]
+                    cleaned = self.cleaner.clean_batch(texts)
                     return self.model.predict_proba(cleaned)
-            
+
             models_to_compare['Baseline (TF-IDF + LR)'] = BaselineWrapper(
-                trained_models['baseline'], test_texts_cleaned
+                trained_models['baseline'], text_cleaner
             )
         
         if 'transformer' in trained_models:
