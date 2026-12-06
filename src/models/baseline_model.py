@@ -42,6 +42,10 @@ class BaselineClassifier:
         """
         self.max_features = max_features
         self.ngram_range = ngram_range
+        self.C = C
+        self.class_weight = class_weight
+        self.max_iter = max_iter
+        self.num_labels: Optional[int] = None
         
         # TF-IDF Vectorizer
         self.vectorizer = TfidfVectorizer(
@@ -90,6 +94,7 @@ class BaselineClassifier:
         logger.info("Training multi-output logistic regression...")
         self.classifier.fit(X, labels)
         
+        self.num_labels = len(self.classifier.estimators_)
         self.is_fitted = True
         logger.info("Baseline classifier training completed!")
         
@@ -107,6 +112,10 @@ class BaselineClassifier:
         """
         if not self.is_fitted:
             raise ValueError("Model not fitted. Call fit() first.")
+
+        if not texts:
+            n_labels = self.num_labels or len(self.classifier.estimators_)
+            return np.empty((0, n_labels), dtype=float)
         
         X = self.vectorizer.transform(texts)
         
@@ -188,6 +197,10 @@ class BaselineClassifier:
         config = {
             'max_features': self.max_features,
             'ngram_range': self.ngram_range,
+            'C': self.C,
+            'class_weight': self.class_weight,
+            'max_iter': self.max_iter,
+            'num_labels': self.num_labels or len(self.classifier.estimators_),
         }
         joblib.dump(config, path / "config.pkl")
         
@@ -205,11 +218,15 @@ class BaselineClassifier:
         model = cls(
             max_features=config['max_features'],
             ngram_range=config['ngram_range'],
+            C=config.get('C', 4.0),
+            class_weight=config.get('class_weight', 'balanced'),
+            max_iter=config.get('max_iter', 1000),
         )
         
         # Load vectorizer and classifier
         model.vectorizer = joblib.load(path / "vectorizer.pkl")
         model.classifier = joblib.load(path / "classifier.pkl")
+        model.num_labels = config.get('num_labels', len(model.classifier.estimators_))
         model.is_fitted = True
         
         logger.info(f"Baseline model loaded from {path}")
