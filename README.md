@@ -18,11 +18,11 @@ Multi-label classifier for the [Kaggle Toxic Comment Classification dataset](htt
 
 **Features:**
 - LIME-based prediction explanations
-- Bias analysis measuring FPR/FNR across identity terms
+- Bias analysis measuring FPR/FNR and identity-term labeling disparities
 - FastAPI REST API
 - Streamlit web interface
 - MLflow experiment tracking
-- Pytest test suite (92% coverage)
+- Unit test suite covering preprocessing, models, evaluation, and API handlers
 
 ## 🏗️ Architecture
 
@@ -70,8 +70,8 @@ Multi-label classifier for the [Kaggle Toxic Comment Classification dataset](htt
 
 1. **Clone the repository**
 ```bash
-git clone https://github.com/yourusername/toxic-comment-classifier.git
-cd toxic-comment-classifier
+git clone https://github.com/Sora1o1/Toxic-Comment-Classifier.git
+cd Toxic-Comment-Classifier
 ```
 
 2. **Create virtual environment**
@@ -99,7 +99,13 @@ python -c "import nltk; nltk.download('punkt'); nltk.download('stopwords'); nltk
 
 ### Training Models
 
-Train all models (baseline, transformer, ensemble):
+Run the standalone baseline training and dataset bias scripts (outputs saved to `results/`):
+```bash
+python scripts/train_baseline.py --data-path data/raw/train.csv --output-dir results
+python scripts/analyze_dataset_bias.py --data-path data/raw/train.csv --output-dir results
+```
+
+Or run the full MLflow pipeline (baseline, transformer, and ensemble):
 ```bash
 python src/train.py --config configs/config.yaml
 ```
@@ -201,19 +207,27 @@ curl -X POST "http://localhost:8000/predict/batch" \
 
 ## Results
 
-**Note:** These are planned/target metrics. Actual results depend on training the models with your data.
+### Measured Baseline Results (Jigsaw Dataset)
 
-### Expected Performance on Kaggle Dataset
+Evaluated via `scripts/train_baseline.py` on a stratified 70/10/20 split of `train.csv` (111,699 train / 15,957 val / 31,915 test comments, 6 labels; saved in [`results/baseline_metrics.csv`](results/baseline_metrics.csv)):
 
-| Model | Macro F1 | Micro F1 | Baseline Comparison |
-|-------|----------|----------|---------------------|
-| TF-IDF + LR (baseline) | ~0.70-0.72 | ~0.93 | - |
-| DistilBERT | ~0.75-0.76 | ~0.95 | +5-7% vs baseline |
-| Ensemble | ~0.76-0.77 | ~0.96 | +7-10% vs baseline |
+| Metric | Validation | Test |
+|--------|------------|------|
+| **Macro F1** | 0.5300 | **0.5333** |
+| **Micro F1** | 0.6959 | **0.7045** |
+| **Weighted F1** | — | **0.6976** |
 
-Inference time: ~45ms for DistilBERT, ~3ms for TF-IDF baseline on CPU.
+**Per-Label Test F1 (TF-IDF + Logistic Regression):**
+- `toxic`: 0.7551
+- `severe_toxic`: 0.3843
+- `obscene`: 0.7667
+- `threat`: 0.2602
+- `insult`: 0.6594
+- `identity_hate`: 0.3744
 
-**Dataset:** 159,571 comments, 6 labels (toxic, severe_toxic, obscene, threat, insult, identity_hate)
+> **Note:** DistilBERT and Ensemble models are implemented in `src/models/` and configured in `configs/config.yaml`, but full GPU training has not been run yet in this repository.
+
+**Dataset:** 159,571 comments, 6 labels (`toxic`, `severe_toxic`, `obscene`, `threat`, `insult`, `identity_hate`)
 
 ## 🔬 Technical Details
 
@@ -251,11 +265,12 @@ Inference time: ~45ms for DistilBERT, ~3ms for TF-IDF baseline on CPU.
 ## Bias Analysis
 
 Code includes tools to measure:
-- False positive/negative rates across identity-related terms
-- Demographic parity metrics
-- Per-group performance disparities
+- False positive/negative rates across identity-related terms (`src/evaluation/bias_analysis.py`)
+- Demographic parity metrics across groups
+- Dataset identity-term toxicity labeling disparities (`scripts/analyze_dataset_bias.py`)
 
-Example usage in `src/evaluation/bias_analysis.py`. Results depend on model training and dataset characteristics.
+**Measured Dataset Finding ([`results/bias_analysis.csv`](results/bias_analysis.csv)):**
+- Comments containing demographic identity terms (10,585 of 159,571 comments; 6.63%) exhibit an average toxicity labeling rate of **6.79%**, compared to **3.44%** for comments without identity terms (**1.97x** disparity; overall rate 3.67%).
 
 ## 🧪 Testing
 
