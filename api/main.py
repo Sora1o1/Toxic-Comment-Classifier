@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import uvicorn
 
-from src.models import TransformerClassifier, BaselineClassifier, EnsembleClassifier
+from src.models import BaselineClassifier, EnsembleClassifier
 from src.explainability import explain_prediction
 
 # Setup logging
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 # Initialize FastAPI app
 app = FastAPI(
     title="Toxic Comment Classifier API",
-    description="Production API for detecting toxic comments using state-of-the-art NLP models",
+    description="REST API for multi-label toxic comment detection using NLP models",
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -50,6 +50,7 @@ MODEL_METADATA = {}
 
 # Label names
 LABEL_NAMES = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
+ALLOWED_MODELS = ("baseline", "transformer", "ensemble")
 
 
 # ========== Pydantic Models ==========
@@ -59,27 +60,31 @@ class CommentRequest(BaseModel):
     text: str = Field(..., description="Comment text to classify", min_length=1)
     explain: bool = Field(False, description="Include explanation of prediction")
     model_name: str = Field("transformer", description="Model to use: baseline, transformer, or ensemble")
+    threshold: float = Field(0.5, ge=0.0, le=1.0, description="Classification probability threshold")
     
     class Config:
         schema_extra = {
             "example": {
                 "text": "You are a wonderful person!",
                 "explain": False,
-                "model_name": "transformer"
+                "model_name": "transformer",
+                "threshold": 0.5,
             }
         }
 
 
 class BatchCommentRequest(BaseModel):
     """Request model for batch classification."""
-    texts: List[str] = Field(..., description="List of comments to classify", min_items=1, max_items=100)
+    texts: List[str] = Field(..., description="List of comments to classify", min_items=1)
     model_name: str = Field("transformer", description="Model to use")
+    threshold: float = Field(0.5, ge=0.0, le=1.0, description="Classification probability threshold")
     
     class Config:
         schema_extra = {
             "example": {
                 "texts": ["Great work!", "This is terrible"],
-                "model_name": "transformer"
+                "model_name": "transformer",
+                "threshold": 0.5,
             }
         }
 
@@ -123,6 +128,7 @@ def load_model(model_name: str, model_path: str):
         if model_name == "baseline":
             model = BaselineClassifier.load_model(model_path)
         elif model_name == "transformer":
+            from src.models import TransformerClassifier
             model = TransformerClassifier.load_model(model_path)
         elif model_name == "ensemble":
             # For ensemble, we need to load component models first
@@ -216,15 +222,17 @@ def process_prediction(
 
 @app.on_event("startup")
 async def startup_event():
-    """Load models on startup."""
+    """Load default available model on startup."""
     logger.info("Starting Toxic Comment Classifier API...")
     
-    # Try to load default model
-    model_path = Path("models_saved/transformer")
-    if model_path.exists():
-        load_model("transformer", str(model_path))
+    transformer_path = Path("models_saved/transformer")
+    baseline_path = Path("models_saved/baseline")
+    if transformer_path.exists():
+        load_model("transformer", str(transformer_path))
+    elif baseline_path.exists():
+        load_model("baseline", str(baseline_path))
     else:
-        logger.warning("No pre-trained model found. Models must be loaded via /load endpoint")
+        logger.warning("No pre-trained model found. Models must be loaded via /models/load/{model_name}")
 
 
 @app.get("/", response_model=Dict)
@@ -263,6 +271,7 @@ async def predict_comment(request: CommentRequest):
             text=request.text,
             model=model,
             model_name=request.model_name,
+            threshold=request.threshold,
             explain=request.explain,
         )
         
@@ -297,6 +306,7 @@ async def predict_batch(request: BatchCommentRequest):
                 text=text,
                 model=model,
                 model_name=request.model_name,
+                threshold=request.threshold,
                 explain=False,
             )
             predictions.append(result)
@@ -338,6 +348,12 @@ async def load_model_endpoint(
         model_name: Name of model (baseline, transformer, ensemble)
         model_path: Custom path to model (optional)
     """
+    if model_name not in ALLOWED_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown model '{model_name}'. Allowed models: {list(ALLOWED_MODELS)}"
+        )
+
     if model_path is None:
         model_path = f"models_saved/{model_name}"
     
