@@ -8,13 +8,17 @@ from typing import Dict, List, Optional
 
 import matplotlib.pyplot as plt
 import numpy as np
-import seaborn as sns
 from sklearn.metrics import roc_curve, auc
+
+try:
+    import seaborn as sns
+
+    sns.set_style("whitegrid")
+except ImportError:
+    sns = None
 
 logger = logging.getLogger(__name__)
 
-# Set style
-sns.set_style("whitegrid")
 plt.rcParams['figure.figsize'] = (12, 8)
 
 
@@ -39,15 +43,25 @@ def plot_confusion_matrix(
     for idx, (label, cm) in enumerate(confusion_matrices.items()):
         ax = axes[idx]
         
-        sns.heatmap(
-            cm,
-            annot=True,
-            fmt='d',
-            cmap='Blues',
-            ax=ax,
-            xticklabels=['Negative', 'Positive'],
-            yticklabels=['Negative', 'Positive'],
-        )
+        if sns is not None:
+            sns.heatmap(
+                cm,
+                annot=True,
+                fmt='d',
+                cmap='Blues',
+                ax=ax,
+                xticklabels=['Negative', 'Positive'],
+                yticklabels=['Negative', 'Positive'],
+            )
+        else:
+            ax.imshow(cm, cmap='Blues')
+            ax.set_xticks([0, 1])
+            ax.set_yticks([0, 1])
+            ax.set_xticklabels(['Negative', 'Positive'])
+            ax.set_yticklabels(['Negative', 'Positive'])
+            for i in range(cm.shape[0]):
+                for j in range(cm.shape[1]):
+                    ax.text(j, i, str(int(cm[i, j])), ha='center', va='center')
         ax.set_title(f'{label}')
         ax.set_ylabel('True Label')
         ax.set_xlabel('Predicted Label')
