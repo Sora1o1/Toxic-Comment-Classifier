@@ -36,6 +36,15 @@ class DataLoader:
             val_size: Proportion of training data for validation set
             random_state: Random seed for reproducibility
         """
+        if not (0 < test_size < 1):
+            raise ValueError(f"test_size must be in (0, 1), got {test_size}")
+        if not (0 <= val_size < 1):
+            raise ValueError(f"val_size must be in [0, 1), got {val_size}")
+        if test_size + val_size >= 1:
+            raise ValueError(
+                f"test_size + val_size must be < 1, got {test_size + val_size}"
+            )
+
         self.data_path = Path(data_path)
         self.target_columns = target_columns
         self.text_column = text_column
@@ -78,26 +87,23 @@ class DataLoader:
             self.load_data()
         
         stats = {
-            "total_samples": len(self.df),
-            "missing_values": self.df.isnull().sum().to_dict(),
+            "total_samples": int(len(self.df)),
+            "missing_values": {k: int(v) for k, v in self.df.isnull().sum().to_dict().items()},
             "class_distribution": {},
             "multi_label_stats": {},
         }
         
         # Class distribution for each target
         for col in self.target_columns:
-            stats["class_distribution"][col] = self.df[col].value_counts().to_dict()
+            stats["class_distribution"][col] = {
+                int(k): int(v) for k, v in self.df[col].value_counts().to_dict().items()
+            }
         
         # Multi-label statistics
-        stats["multi_label_stats"]["samples_with_no_labels"] = (
-            self.df[self.target_columns].sum(axis=1) == 0
-        ).sum()
-        stats["multi_label_stats"]["samples_with_multiple_labels"] = (
-            self.df[self.target_columns].sum(axis=1) > 1
-        ).sum()
-        stats["multi_label_stats"]["avg_labels_per_sample"] = (
-            self.df[self.target_columns].sum(axis=1).mean()
-        )
+        label_sums = self.df[self.target_columns].sum(axis=1)
+        stats["multi_label_stats"]["samples_with_no_labels"] = int((label_sums == 0).sum())
+        stats["multi_label_stats"]["samples_with_multiple_labels"] = int((label_sums > 1).sum())
+        stats["multi_label_stats"]["avg_labels_per_sample"] = float(label_sums.mean())
         
         return stats
     
@@ -128,14 +134,17 @@ class DataLoader:
         )
         
         # Second split: train vs val
-        stratify_col_train = train_val_df[self.target_columns[0]] if stratify else None
-        
-        train_df, val_df = train_test_split(
-            train_val_df,
-            test_size=self.val_size / (1 - self.test_size),
-            random_state=self.random_state,
-            stratify=stratify_col_train,
-        )
+        if self.val_size == 0:
+            train_df = train_val_df
+            val_df = train_val_df.iloc[0:0].copy()
+        else:
+            stratify_col_train = train_val_df[self.target_columns[0]] if stratify else None
+            train_df, val_df = train_test_split(
+                train_val_df,
+                test_size=self.val_size / (1 - self.test_size),
+                random_state=self.random_state,
+                stratify=stratify_col_train,
+            )
         
         logger.info(
             f"Data split: Train={len(train_df)}, Val={len(val_df)}, Test={len(test_df)}"
@@ -267,14 +276,25 @@ def analyze_text_lengths(texts: List[str]) -> Dict:
     Returns:
         Dictionary with length statistics
     """
-    lengths = [len(text.split()) for text in texts]
+    if not texts:
+        return {
+            "min_length": 0,
+            "max_length": 0,
+            "mean_length": 0.0,
+            "median_length": 0.0,
+            "std_length": 0.0,
+            "percentile_95": 0.0,
+            "percentile_99": 0.0,
+        }
+
+    lengths = [len(str(text).split()) for text in texts]
     
     return {
-        "min_length": min(lengths),
-        "max_length": max(lengths),
-        "mean_length": np.mean(lengths),
-        "median_length": np.median(lengths),
-        "std_length": np.std(lengths),
-        "percentile_95": np.percentile(lengths, 95),
-        "percentile_99": np.percentile(lengths, 99),
+        "min_length": int(min(lengths)),
+        "max_length": int(max(lengths)),
+        "mean_length": float(np.mean(lengths)),
+        "median_length": float(np.median(lengths)),
+        "std_length": float(np.std(lengths)),
+        "percentile_95": float(np.percentile(lengths, 95)),
+        "percentile_99": float(np.percentile(lengths, 99)),
     }
