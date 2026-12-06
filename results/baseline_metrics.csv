@@ -1,0 +1,2 @@
+model,train_samples,val_samples,test_samples,training_time_minutes,val_macro_f1,val_micro_f1,test_macro_f1,test_micro_f1,test_weighted_f1,test_f1_toxic,test_f1_severe_toxic,test_f1_obscene,test_f1_threat,test_f1_insult,test_f1_identity_hate
+Baseline (TF-IDF + Logistic Regression),111699,15957,31915,2.141905395189921,0.5299840532353064,0.6958932594004505,0.5333224059662175,0.7044685172647258,0.6975877341436886,0.7550981513245664,0.3842794759825327,0.7666779546224178,0.26016260162601623,0.6593572778827977,0.3743589743589743

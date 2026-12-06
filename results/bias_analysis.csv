@@ -1,0 +1,8 @@
+metric,value
+Total samples,159571
+Comments with identity terms,10585
+Identity term percentage,6.63%
+Overall toxicity rate,3.67%
+Identity toxicity rate,6.79%
+Non-identity toxicity rate,3.44%
+Toxicity ratio (identity/non-identity),1.97x
