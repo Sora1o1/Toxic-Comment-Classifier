@@ -83,6 +83,7 @@ cython_debug/
 data/raw/*.csv
 data/processed/*.csv
 !configs/*.json
+!results/*.csv
 
 # Model files
 *.pkl
