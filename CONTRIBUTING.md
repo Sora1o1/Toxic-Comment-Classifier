@@ -16,7 +16,7 @@ This project adheres to a code of conduct that all contributors are expected to 
 ### Reporting Bugs
 
 Before creating a bug report:
-1. Check the [existing issues](https://github.com/yourusername/toxic-comment-classifier/issues)
+1. Check the [existing issues](https://github.com/Sora1o1/Toxic-Comment-Classifier/issues)
 2. Update to the latest version to see if the issue persists
 
 When reporting a bug, include:
@@ -39,8 +39,8 @@ Enhancement suggestions are welcome! Include:
 
 1. **Fork the Repository**
    ```bash
-   git clone https://github.com/yourusername/toxic-comment-classifier.git
-   cd toxic-comment-classifier
+   git clone https://github.com/Sora1o1/Toxic-Comment-Classifier.git
+   cd Toxic-Comment-Classifier
    ```
 
 2. **Create a Branch**
@@ -103,11 +103,11 @@ Enhancement suggestions are welcome! Include:
 
 ```bash
 # Clone your fork
-git clone https://github.com/YOUR_USERNAME/toxic-comment-classifier.git
-cd toxic-comment-classifier
+git clone https://github.com/Sora1o1/Toxic-Comment-Classifier.git
+cd Toxic-Comment-Classifier
 
 # Add upstream remote
-git remote add upstream https://github.com/original/toxic-comment-classifier.git
+git remote add upstream https://github.com/Sora1o1/Toxic-Comment-Classifier.git
 
 # Create virtual environment
 python -m venv venv
@@ -314,7 +314,7 @@ Fixes #456
 
 - **GitHub Issues**: For bugs and features
 - **Discussions**: For questions and ideas
-- **Email**: your.email@example.com
+- **Repository**: https://github.com/Sora1o1/Toxic-Comment-Classifier
 
 ### Recognition
 

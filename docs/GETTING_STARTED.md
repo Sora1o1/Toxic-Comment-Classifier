@@ -18,8 +18,8 @@ Before you begin, ensure you have:
 #### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/yourusername/toxic-comment-classifier.git
-cd toxic-comment-classifier
+git clone https://github.com/Sora1o1/Toxic-Comment-Classifier.git
+cd Toxic-Comment-Classifier
 ```
 
 #### Step 2: Create Virtual Environment
@@ -88,8 +88,8 @@ pytest tests/ -v
 
 ```bash
 # Clone repository
-git clone https://github.com/yourusername/toxic-comment-classifier.git
-cd toxic-comment-classifier
+git clone https://github.com/Sora1o1/Toxic-Comment-Classifier.git
+cd Toxic-Comment-Classifier
 
 # Build and start services
 docker-compose up -d
@@ -380,8 +380,7 @@ Now that you have the system running:
 ## Getting Help
 
 - **Documentation**: Check the `docs/` folder
-- **Issues**: [GitHub Issues](https://github.com/yourusername/toxic-comment-classifier/issues)
-- **Email**: your.email@example.com
+- **Issues**: [GitHub Issues](https://github.com/Sora1o1/Toxic-Comment-Classifier/issues)
 - **API Docs**: http://localhost:8000/docs (when running)
 
 ---
